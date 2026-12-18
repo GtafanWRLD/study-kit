@@ -66,9 +66,46 @@ const WEBHEAD = `<meta name="description" content="${DESC}">
 <meta property="og:description" content="${DESC}">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='88'%3E%F0%9F%8E%80%3C/text%3E%3C/svg%3E">`;
 const stamp = Date.now().toString(36);
-const html = page(false);
+// the claude.ai page now only points to the new site: no study content in it, so hiding the card leaves nothing to use
+const movedPage = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fff1f5">
+<title>Study Kit</title>
+<meta name="claude:search" content="Study Kit has moved to gtafanwrld.github.io/study-kit, with sign-in. This page only moves progress saved here to the new site.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Andika:ital,wght@0,400;0,700;1,400;1,700&family=Borel&family=Caveat:wght@400;700&family=Noto+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+${read("src/style.css").trim()}
+.moved-page { box-sizing: border-box; min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 32px 12px; }
+.moved-wrap { position: relative; width: min(440px, 100%); }
+.moved-card h1 { margin: 0 0 4px; font: 700 36px/1.1 var(--hand); color: var(--title); text-align: center; }
+.moved-page [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+${DEFS}
+<main class="moved-page"><div class="moved-wrap"><span class="tape" aria-hidden="true"></span>
+<div class="acct-card moved-card">
+<svg class="moved-bow" viewBox="0 0 200 152" aria-hidden="true"><use href="#bow"/></svg>
+<h1>Study Kit has moved</h1>
+<p class="acct-sub" id="mv-sub">This page isn't used any more. The new Study Kit has sign-in, so your progress follows you to your phone and laptop.</p>
+<a class="btn primary wide" data-move-go href="https://gtafanwrld.github.io/study-kit/" target="_blank" rel="noopener">Open the new Study Kit</a>
+<button class="btn wide" type="button" data-move-copy hidden>Copy my progress code</button>
+<p class="hint" data-move-note>New address: <span class="nowrap">gtafanwrld.github.io/study-kit</span></p>
+</div></div></main>
+<script>
+${read("src/moved.js").trim()}
+</script>
+</body>
+</html>
+`;
 fs.mkdirSync("site", { recursive: true });
-fs.writeFileSync("site/index.html", html);
+fs.writeFileSync("site/index.html", movedPage);
+fs.writeFileSync("site/full-backup.html", page(false)); // the whole old page, kept locally only, in case it's ever needed again
 if (fs.existsSync("firebase-config.json")) {
   const cfg = JSON.parse(read("firebase-config.json"));
   for (const k of ["apiKey", "authDomain", "projectId", "appId"]) if (!cfg[k]) throw new Error("firebase-config.json needs " + k);
@@ -83,6 +120,8 @@ if (fs.existsSync("firebase-config.json")) {
   fs.writeFileSync("docs/.nojekyll", "");
   console.log("web version written to docs/");
 }
-const scripts = [...html.matchAll(/<script>\n([\s\S]*?)<\/script>/g)].map(m => m[1]);
-new Function(scripts.join("\n")); // syntax check
-console.log("built", html.length, "bytes,", scripts.length, "scripts parse");
+for (const [name, html] of [["old page (moved only)", movedPage], ["full page", page(false)]]) {
+  const scripts = [...html.matchAll(/<script>\n([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  new Function(scripts.join("\n")); // syntax check
+  console.log("built", name + ":", html.length, "bytes,", scripts.length, "scripts parse");
+}

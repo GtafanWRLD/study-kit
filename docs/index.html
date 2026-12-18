@@ -489,6 +489,11 @@ body[data-sync="offline"] .acct-st::before, body[data-sync="error"] .acct-st::be
 .t-wrong li::marker { content: "✗  "; color: var(--bad); } .t-miss li::marker { content: "○  "; color: var(--warn); } .t-ok li::marker { content: "✓  "; color: var(--good); }
 .tutor-fix { margin: 10px 0 4px; padding: 8px 12px; border-radius: 12px; background: var(--petal); }
 .tutor-stale { margin: 6px 0; font-size: 14px; color: var(--warn); }
+.t-better li::marker { content: "✎  "; color: var(--accent, #c2577a); }
+.t-was { color: var(--muted, #8a6b78); font-style: italic; }
+.tutor-model { margin: 10px 0 4px; border: 1.5px dashed var(--line, #ecc6d3); border-radius: 12px; padding: 8px 12px; }
+.tutor-model summary { cursor: pointer; font-weight: 600; }
+.tutor-model p { margin: 8px 0 2px; line-height: 1.55; white-space: pre-wrap; }
 .tutor-fine { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
 .tutor-fine a { color: inherit; }
 .grecaptcha-badge { visibility: hidden; }
@@ -4219,7 +4224,7 @@ if (BUILD === "artifact") movedScreen();
 if (incoming) importCode(incoming).catch(() => toast("That link didn't bring any progress. Try the copy-and-paste way instead."));
 })();
 </script>
-<script type="module" src="sync.js?v=mxstlrow"></script>
-<script type="module" src="tutor.js?v=mxstlrow"></script>
+<script type="module" src="sync.js?v=mxsug5v6"></script>
+<script type="module" src="tutor.js?v=mxsug5v6"></script>
 </body>
 </html>
