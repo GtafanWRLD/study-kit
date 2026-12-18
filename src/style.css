@@ -383,6 +383,11 @@ main::before { content: ""; position: absolute; inset: 14px auto 14px -16px; wid
 .moved h2 { margin: 0; font: 700 34px/1.1 var(--hand); color: var(--title); }
 .moved p { margin: 6px 0 0; max-width: 62ch; }
 .moved .cta { margin-top: 14px; }
+[data-move-go][aria-disabled="true"] { pointer-events: none; opacity: .6; }
+.moved-card { text-align: center; }
+.moved-card .btn + .btn { margin-top: 10px; }
+.moved-card [data-move-note] { margin-top: 12px !important; }
+.moved-bow { display: block; width: 92px; height: 70px; margin: -6px auto 2px; }
 .move-code { display: block; width: 100%; margin-top: 8px; padding: 10px 12px; border: 2px solid var(--line); border-radius: 14px; font: 13px/1.4 ui-monospace, Consolas, monospace; color: var(--ink); background: var(--paper); word-break: break-all; }
 .acct-form textarea { width: 100%; padding: 10px 14px; border: 2px solid var(--line); border-radius: 16px; background: var(--white); color: var(--ink); font: 14px/1.4 ui-monospace, Consolas, monospace; font-weight: 400; resize: vertical; }
 .acct-form textarea:focus-visible { outline: 3px solid var(--ribbon); outline-offset: 1px; border-color: var(--accent); }
@@ -446,3 +451,4 @@ body[data-sync="offline"] .acct-st::before, body[data-sync="error"] .acct-st::be
   .acct-card h2 { font-size: 32px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.nowrap { white-space: nowrap; }

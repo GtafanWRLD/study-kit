@@ -113,6 +113,39 @@ async function importCode(code) {
   return realProgress(data);
 }
 
+// buttons that carry this browser's progress to the new site (old page only)
+function wireMove(root) {
+  const go = $$("[data-move-go]", root); if (!go.length) return;
+  packProgress().then(code => {
+    go.forEach(el => { el.href = NEW_SITE + "#import=" + code; el.removeAttribute("aria-disabled"); });
+    $$("[data-move-copy]", root).forEach(b => b.onclick = () => {
+      const note = $("[data-move-note]", b.closest("section, .acct-card"));
+      const done = () => { b.textContent = "Copied!"; note.innerHTML = "Now open the new site, tap <b>Sign in</b>, then <b>Used the old Study Kit? Bring your progress</b>, and paste."; };
+      const show = () => { note.innerHTML = `Copy all of this code, then paste it on the new site (<b>Sign in</b>, then <b>Used the old Study Kit? Bring your progress</b>):<textarea class="move-code" readonly rows="3">${code}</textarea>`; const t = $(".move-code", note); t.focus(); t.select(); };
+      try { navigator.clipboard.writeText(code).then(done, show); } catch (e) { show(); }
+    });
+  }).catch(() => {});
+}
+function movedScreen() {
+  let seen = false; try { seen = sessionStorage.getItem("sk-moved-seen") === "1"; } catch (e) {}
+  if (seen) return;
+  const has = realProgress(store.dump().data) > 0, d = document.createElement("dialog");
+  const remember = () => { try { sessionStorage.setItem("sk-moved-seen", "1"); } catch (e) {} };
+  d.className = "acct-dlg"; d.setAttribute("aria-labelledby", "mv-title");
+  d.innerHTML = `<span class="tape" aria-hidden="true"></span><div class="acct-card moved-card">${art("bow", "moved-bow")}<h2 id="mv-title">Study Kit has moved</h2>
+    <p class="acct-sub">The new Study Kit has sign-in, so your progress follows you to your phone and laptop.${has ? " Tap below and your hearts, scores and answers come with you." : ""}</p>
+    <a class="btn primary wide" data-move-go ${has ? 'aria-disabled="true"' : ""} href="${NEW_SITE}" target="_blank" rel="noopener">${has ? "Move my progress to the new site" : "Open the new Study Kit"}</a>
+    ${has ? `<button class="btn wide" type="button" data-move-copy>Copy my progress code</button>` : ""}
+    <p class="hint" data-move-note>New address: <span class="nowrap">gtafanwrld.github.io/study-kit</span></p>
+    <p class="acct-alt"><button class="linkbtn" type="button" id="mv-stay">Stay on the old page for now</button></p></div>`;
+  document.body.append(d);
+  $("#mv-stay", d).onclick = () => { remember(); d.close(); };
+  d.addEventListener("cancel", remember);
+  $("[data-move-go]", d).addEventListener("click", () => { $("[data-move-note]", d).innerHTML = "The new site opened in a new tab. Sign in there to keep your progress on every device."; });
+  wireMove(d);
+  d.showModal();
+}
+
 /* ---------- progress ---------- */
 function chapterStats(c) {
   const known = c.cards.filter((_, i) => store.get(`c:${c.id}:${i}`) === "k").length;
@@ -375,8 +408,8 @@ function viewHome() {
     ${BUILD === "artifact" ? `<section class="moved" id="moved"><span class="tape" aria-hidden="true"></span>
       <h2>Study Kit has a new home</h2>
       <p>Same notes and quizzes, now with sign-in, so your progress follows you to your phone and laptop.${realProgress(store.dump().data) ? " Your hearts and scores from this page come along." : ""}</p>
-      <div class="cta">${realProgress(store.dump().data) ? `<a class="btn primary" id="move-go" href="${NEW_SITE}" target="_blank" rel="noopener">Move my progress to the new site</a><button class="btn" type="button" id="move-copy">Copy my progress code</button>` : `<a class="btn primary" href="${NEW_SITE}" target="_blank" rel="noopener">Open the new Study Kit</a>`}</div>
-      <p class="hint" id="move-note">The new address is gtafanwrld.github.io/study-kit. This page keeps working too.</p></section>` : ""}
+      <div class="cta">${realProgress(store.dump().data) ? `<a class="btn primary" data-move-go aria-disabled="true" href="${NEW_SITE}" target="_blank" rel="noopener">Move my progress to the new site</a><button class="btn" type="button" data-move-copy>Copy my progress code</button>` : `<a class="btn primary" href="${NEW_SITE}" target="_blank" rel="noopener">Open the new Study Kit</a>`}</div>
+      <p class="hint" data-move-note>The new address is <span class="nowrap">gtafanwrld.github.io/study-kit</span>. This page keeps working too.</p></section>` : ""}
     <section class="hero"><div>
       <h1>Study Kit</h1>
       <p class="lede">Notes, flashcards, quizzes and past papers for your six subjects: ${sum.quiz} quiz questions and ${sum.cards} cards. <span class="acct-lede">Your progress saves in this browser.</span></p>
@@ -394,14 +427,7 @@ function viewHome() {
     <section class="papers">${PAPERS.filter(p => p.kind !== "past").map(paperRow).join("")}</section>
     <p class="foot">Made from your notes, handouts and past papers. When a chapter goes beyond them, a line at the top of its notes says so. Answers to past papers are worked out here, so check any doubt with your teacher.</p>`;
   $("#q").oninput = e => search(e.target.value);
-  if ($("#move-go")) packProgress().then(code => {
-    $("#move-go").href = NEW_SITE + "#import=" + code;
-    $("#move-copy").onclick = () => {
-      const done = () => { $("#move-copy").textContent = "Copied!"; $("#move-note").innerHTML = "Now open the new site, tap <b>Sign in</b>, then <b>Used the old Study Kit? Bring your progress</b>, and paste."; };
-      const show = () => { $("#move-note").innerHTML = `Copy all of this code, then paste it on the new site (<b>Sign in</b>, then <b>Used the old Study Kit? Bring your progress</b>):<textarea class="move-code" readonly rows="3">${code}</textarea>`; const t = $(".move-code"); t.focus(); t.select(); };
-      try { navigator.clipboard.writeText(code).then(done, show); } catch (e) { show(); }
-    };
-  }).catch(() => {});
+  wireMove(main);
 }
 
 function viewSubject(id) {
@@ -534,5 +560,6 @@ window.StudyKit = {
 let incoming = null;
 if (/^#import=/.test(location.hash)) { incoming = location.hash.slice(8); history.replaceState(null, "", location.pathname + location.search + "#home"); }
 route();
+if (BUILD === "artifact") movedScreen();
 if (incoming) importCode(incoming).catch(() => toast("That link didn't bring any progress. Try the copy-and-paste way instead."));
 })();
