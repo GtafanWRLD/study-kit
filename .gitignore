@@ -1,0 +1,9 @@
+# build output for the claude.ai version, and local scratch files
+site/
+patch*.js
+recover.js
+extract.js
+.project-id
+.claude/
+node_modules/
+*.log

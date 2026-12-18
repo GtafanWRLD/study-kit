@@ -1,0 +1,4 @@
+{
+  "firestore": { "rules": "firestore.rules", "database": "(default)", "location": "eur3" },
+  "emulators": { "auth": { "port": 9099 }, "firestore": { "port": 8080 }, "ui": { "enabled": false } }
+}
