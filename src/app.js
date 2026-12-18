@@ -58,6 +58,61 @@ document.addEventListener("click", e => {
   if (!days.includes(t)) store.set("days", [...days, t].slice(-60));
 }, true);
 
+
+/* ---------- moving progress: merging two copies, and the code that carries it between sites ---------- */
+/* ---------- merging two copies of progress ---------- */
+const BEST = /^(q|d|m|pb):/;                // best scores and finished matches only go up
+const RANK = { k: 3, g: 3, p: 2, a: 1, m: 1 }; // known / got it beats learning / missed
+function better(a, b) {
+  if (a === undefined) return b; if (b === undefined) return a;
+  if (typeof a === "number" && typeof b === "number") return Math.max(a, b);
+  if (typeof a === "string" && typeof b === "string" && (RANK[a] || RANK[b])) return (RANK[a] || 0) >= (RANK[b] || 0) ? a : b;
+  const sa = JSON.stringify(a), sb = JSON.stringify(b);
+  return sa.length !== sb.length ? (sa.length > sb.length ? a : b) : (sa >= sb ? a : b);
+}
+function merge(L, R) {
+  const data = {}, t = {};
+  const keys = new Set([...Object.keys(L.data), ...Object.keys(L.t), ...Object.keys(R.data), ...Object.keys(R.t)]);
+  for (const k of keys) {
+    const a = L.data[k], b = R.data[k], ta = L.t[k] || 0, tb = R.t[k] || 0; let v;
+    if (k === "days") v = [...new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])])].sort().slice(-60);
+    else if (BEST.test(k) && a !== undefined && b !== undefined) v = typeof a === "number" && typeof b === "number" ? Math.max(a, b) : a === true || b === true ? true : better(a, b);
+    else if (ta !== tb) v = ta > tb ? a : b;   // the newer change wins, a reset included
+    else v = better(a, b);
+    if (v !== undefined && !(k === "days" && !v.length)) data[k] = v;
+    if (Math.max(ta, tb)) t[k] = Math.max(ta, tb);
+  }
+  return { data, t };
+}
+const canon = o => JSON.stringify(o, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().reduce((r, x) => (r[x] = v[x], r), {}) : v);
+let toastTimer = null;
+function toast(msg) {
+  let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
+  t.textContent = msg; requestAnimationFrame(() => t.classList.add("show"));
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 4600);
+}
+const NEW_SITE = "https://gtafanwrld.github.io/study-kit/";
+const toB64 = u8 => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); };
+const fromB64 = s => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+const squeeze = async (u8, how) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(how)).arrayBuffer());
+const realProgress = data => Object.keys(data).filter(k => k !== "last" && k !== "lastSubject" && k !== "days").length;
+async function packProgress() {
+  const u8 = new TextEncoder().encode(JSON.stringify(store.dump().data));
+  return typeof CompressionStream === "function" ? "z." + toB64(await squeeze(u8, new CompressionStream("deflate-raw"))) : "j." + toB64(u8);
+}
+async function importCode(code) {
+  code = String(code).replace(/\s+/g, "").replace(/^.*#import=/, "");
+  let u8 = fromB64(code.slice(2));
+  if (code.startsWith("z.")) u8 = await squeeze(u8, new DecompressionStream("deflate-raw")); else if (!code.startsWith("j.")) throw new Error("not a progress code");
+  const data = JSON.parse(new TextDecoder().decode(u8));
+  if (!data || typeof data !== "object" || Array.isArray(data)) throw new Error("not a progress code");
+  store.replace(merge(store.dump(), { data, t: {} })); // what this device already has stays; the old site fills the gaps
+  document.dispatchEvent(new Event("sk:imported"));
+  window.StudyKit.reload();
+  toast(document.body.dataset.sync && document.body.dataset.sync !== "off" ? "Your progress from the old site is here, and it's saving to your account." : "Your progress from the old site is here. Sign in to keep it on all your devices.");
+  return realProgress(data);
+}
+
 /* ---------- progress ---------- */
 function chapterStats(c) {
   const known = c.cards.filter((_, i) => store.get(`c:${c.id}:${i}`) === "k").length;
@@ -317,6 +372,11 @@ function viewHome() {
   const learning = allCards(ALL, k => store.get(k) === "a").length;
   const sum = totals(ALL);
   main.innerHTML = `
+    ${BUILD === "artifact" ? `<section class="moved" id="moved"><span class="tape" aria-hidden="true"></span>
+      <h2>Study Kit has a new home</h2>
+      <p>Same notes and quizzes, now with sign-in, so your progress follows you to your phone and laptop.${realProgress(store.dump().data) ? " Your hearts and scores from this page come along." : ""}</p>
+      <div class="cta">${realProgress(store.dump().data) ? `<a class="btn primary" id="move-go" href="${NEW_SITE}" target="_blank" rel="noopener">Move my progress to the new site</a><button class="btn" type="button" id="move-copy">Copy my progress code</button>` : `<a class="btn primary" href="${NEW_SITE}" target="_blank" rel="noopener">Open the new Study Kit</a>`}</div>
+      <p class="hint" id="move-note">The new address is gtafanwrld.github.io/study-kit. This page keeps working too.</p></section>` : ""}
     <section class="hero"><div>
       <h1>Study Kit</h1>
       <p class="lede">Notes, flashcards, quizzes and past papers for your six subjects: ${sum.quiz} quiz questions and ${sum.cards} cards. <span class="acct-lede">Your progress saves in this browser.</span></p>
@@ -334,6 +394,14 @@ function viewHome() {
     <section class="papers">${PAPERS.filter(p => p.kind !== "past").map(paperRow).join("")}</section>
     <p class="foot">Made from your notes, handouts and past papers. When a chapter goes beyond them, a line at the top of its notes says so. Answers to past papers are worked out here, so check any doubt with your teacher.</p>`;
   $("#q").oninput = e => search(e.target.value);
+  if ($("#move-go")) packProgress().then(code => {
+    $("#move-go").href = NEW_SITE + "#import=" + code;
+    $("#move-copy").onclick = () => {
+      const done = () => { $("#move-copy").textContent = "Copied!"; $("#move-note").innerHTML = "Now open the new site, tap <b>Sign in</b>, then <b>Used the old Study Kit? Bring your progress</b>, and paste."; };
+      const show = () => { $("#move-note").innerHTML = `Copy all of this code, then paste it on the new site (<b>Sign in</b>, then <b>Used the old Study Kit? Bring your progress</b>):<textarea class="move-code" readonly rows="3">${code}</textarea>`; const t = $(".move-code"); t.focus(); t.select(); };
+      try { navigator.clipboard.writeText(code).then(done, show); } catch (e) { show(); }
+    };
+  }).catch(() => {});
 }
 
 function viewSubject(id) {
@@ -459,9 +527,12 @@ function route() {
 window.addEventListener("hashchange", route);
 // for the sign-in add-on: redraw after progress arrives from another device, without losing a half-done quiz
 window.StudyKit = {
-  store, icon, art, esc,
+  store, icon, art, esc, merge, canon, toast, importCode,
   reload: () => { const y = window.scrollY; route(); window.scrollTo(0, y); },
   redraw: () => { if (!current.chapter && !/-(paper|mixed-quiz|review|mock|all-cards)$/.test(location.hash)) { const y = window.scrollY; route(); window.scrollTo(0, y); } else refreshNav(); }
 };
+let incoming = null;
+if (/^#import=/.test(location.hash)) { incoming = location.hash.slice(8); history.replaceState(null, "", location.pathname + location.search + "#home"); }
 route();
+if (incoming) importCode(incoming).catch(() => toast("That link didn't bring any progress. Try the copy-and-paste way instead."));
 })();

@@ -19,31 +19,7 @@ function start() {
   }
   const google = new GoogleAuthProvider(); google.setCustomParameters({ prompt: "select_account" });
 
-  /* ---------- merging two copies of progress ---------- */
-  const BEST = /^(q|d|m|pb):/;                // best scores and finished matches only go up
-  const RANK = { k: 3, g: 3, p: 2, a: 1, m: 1 }; // known / got it beats learning / missed
-  function better(a, b) {
-    if (a === undefined) return b; if (b === undefined) return a;
-    if (typeof a === "number" && typeof b === "number") return Math.max(a, b);
-    if (typeof a === "string" && typeof b === "string" && (RANK[a] || RANK[b])) return (RANK[a] || 0) >= (RANK[b] || 0) ? a : b;
-    const sa = JSON.stringify(a), sb = JSON.stringify(b);
-    return sa.length !== sb.length ? (sa.length > sb.length ? a : b) : (sa >= sb ? a : b);
-  }
-  function merge(L, R) {
-    const data = {}, t = {};
-    const keys = new Set([...Object.keys(L.data), ...Object.keys(L.t), ...Object.keys(R.data), ...Object.keys(R.t)]);
-    for (const k of keys) {
-      const a = L.data[k], b = R.data[k], ta = L.t[k] || 0, tb = R.t[k] || 0; let v;
-      if (k === "days") v = [...new Set([...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])])].sort().slice(-60);
-      else if (BEST.test(k) && a !== undefined && b !== undefined) v = typeof a === "number" && typeof b === "number" ? Math.max(a, b) : a === true || b === true ? true : better(a, b);
-      else if (ta !== tb) v = ta > tb ? a : b;   // the newer change wins, a reset included
-      else v = better(a, b);
-      if (v !== undefined && !(k === "days" && !v.length)) data[k] = v;
-      if (Math.max(ta, tb)) t[k] = Math.max(ta, tb);
-    }
-    return { data, t };
-  }
-  const canon = o => JSON.stringify(o, (k, v) => v && typeof v === "object" && !Array.isArray(v) ? Object.keys(v).sort().reduce((r, x) => (r[x] = v[x], r), {}) : v);
+  const { merge, canon, toast } = SK;
   const EMPTY = () => ({ data: {}, t: {} });
   const hasProgress = d => Object.keys(d.data).some(k => k !== "last" && k !== "lastSubject");
 
@@ -94,6 +70,7 @@ function start() {
     else if (Date.now() - lastSync > 15000) sync();
   });
   window.addEventListener("online", () => { if (user) sync(); });
+  document.addEventListener("sk:imported", () => { if (user) { setStatus("pending"); soon(800); } });
 
   /* ---------- who is signed in ---------- */
   let welcome = false;
@@ -107,7 +84,7 @@ function start() {
     user = u; ref = doc(db, "progress", u.uid);
     paint();
     await sync();
-    if (fresh) { SK.reload(); toast(brought ? `Hi ${first()}! This device's progress is now in your account.` : `Hi ${first()}! You're signed in, and your progress saves to your account.`); }
+    if (fresh) { SK.redraw(); toast(brought ? `Hi ${first()}! This device's progress is now in your account.` : `Hi ${first()}! You're signed in, and your progress saves to your account.`); }
   });
   const name = () => (user && (user.displayName || (user.email || "").split("@")[0])) || "you";
   const first = () => name().split(/\s+/)[0];
@@ -162,9 +139,28 @@ function start() {
         <p>Your hearts, scores and answers save to your account by themselves. On another phone or computer, open Study Kit and sign in with ${how()} to carry on where you stopped.</p>
         <div class="acct-row"><button class="btn" type="button" id="acct-sync">Save now</button><button class="btn" type="button" id="acct-out">Sign out</button></div>
         <p class="acct-err" role="alert" id="acct-err"></p>
-        <p class="acct-fine">Signing out clears your progress from this browser. It stays safe in your account.</p>`;
+        <p class="acct-fine">Signing out clears your progress from this browser. It stays safe in your account.</p>
+        <p class="acct-alt"><button class="linkbtn" type="button" data-v="move">Used the old Study Kit? Bring your progress</button></p>`;
+      $("[data-v=move]", b).onclick = () => { view = "move"; render(); };
       $("#acct-sync", dlg).onclick = async e => { e.target.disabled = true; await sync(); e.target.disabled = false; };
       $("#acct-out", dlg).onclick = out;
+      return;
+    }
+    if (view === "move") {
+      b.innerHTML = `<h2 id="acct-title">Bring your progress</h2>
+        <p class="acct-sub">On the old Study Kit page, tap <b>Copy my progress code</b> near the top of its home page. Then paste the code here.</p>
+        <form class="acct-form" id="acct-form" novalidate><label><span>Progress code</span><textarea id="acct-code" rows="4" autocapitalize="off" spellcheck="false" placeholder="Paste the code here"></textarea></label>
+        <p class="acct-err" role="alert" id="acct-err"></p><button class="btn primary wide" type="submit">Bring it over</button></form>
+        <p class="acct-alt"><button class="linkbtn" type="button" data-v="${user ? "account" : "signin"}">Back</button></p>`;
+      $("[data-v]", b).onclick = () => { view = user ? "account" : "signin"; render(); };
+      $("#acct-form", dlg).onsubmit = async e => {
+        e.preventDefault(); const code = $("#acct-code", dlg).value;
+        if (!code.trim()) return say("Paste the code from the old site first.");
+        busy(true);
+        try { await SK.importCode(code); dlg.close(); }
+        catch (err) { say("That code didn't work. Copy it again on the old page and paste all of it."); }
+        finally { busy(false); }
+      };
       return;
     }
     if (view === "reset") {
@@ -186,7 +182,8 @@ function start() {
           <button class="btn primary wide" type="submit">${up ? "Create my account" : "Sign in"}</button>
         </form>
         <p class="acct-alt">${up ? `Have an account? <button class="linkbtn" type="button" data-v="signin">Sign in</button>` : `<button class="linkbtn" type="button" data-v="reset">Forgot password?</button><span aria-hidden="true"> · </span>New here? <button class="linkbtn" type="button" data-v="signup">Make an account</button>`}</p>
-        <p class="acct-fine">No account? That's fine too: progress then stays in this browser only.</p>`;
+        <p class="acct-fine">No account? That's fine too: progress then stays in this browser only.</p>
+        <p class="acct-alt"><button class="linkbtn" type="button" data-v="move">Used the old Study Kit? Bring your progress</button></p>`;
       $("#acct-google", dlg).onclick = withGoogle;
       $(".pw-eye", dlg).onclick = e => { const btn = e.currentTarget, pw = $("#acct-pw", dlg), show = pw.type === "password"; pw.type = show ? "text" : "password"; btn.setAttribute("aria-pressed", show); btn.setAttribute("aria-label", show ? "Hide password" : "Show password"); };
     }
@@ -195,7 +192,7 @@ function start() {
   }
 
   const say = (msg, ok) => { const el = $("#acct-err", dlg); if (el) { el.textContent = msg; el.classList.toggle("ok", !!ok); } };
-  const busy = on => $$(".acct-card button, .acct-card input", dlg).forEach(x => { x.disabled = on; });
+  const busy = on => $$(".acct-card button, .acct-card input, .acct-card textarea", dlg).forEach(x => { x.disabled = on; });
   function why(e) {
     const c = (e && e.code) || "";
     return ({
@@ -266,10 +263,4 @@ function start() {
     toast("Signed out. Your progress is safe in your account.");
   }
 
-  let toastTimer = null;
-  function toast(msg) {
-    let t = $(".toast"); if (!t) { t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); document.body.append(t); }
-    t.textContent = msg; requestAnimationFrame(() => t.classList.add("show"));
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("show"), 4200);
-  }
 }

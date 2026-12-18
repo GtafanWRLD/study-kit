@@ -49,6 +49,7 @@ ${DEFS}
   </div>
 </div>
 <script>
+const BUILD = "${web ? "web" : "artifact"}";
 ${data}
 </script>
 <script>
