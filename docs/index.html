@@ -3417,22 +3417,19 @@ function wireMove(root) {
     });
   }).catch(() => {});
 }
+// the old page only points to the new site: claude.ai can't redirect on its own, so this screen can't be closed
 function movedScreen() {
-  let seen = false; try { seen = sessionStorage.getItem("sk-moved-seen") === "1"; } catch (e) {}
-  if (seen) return;
   const has = realProgress(store.dump().data) > 0, d = document.createElement("dialog");
-  const remember = () => { try { sessionStorage.setItem("sk-moved-seen", "1"); } catch (e) {} };
   d.className = "acct-dlg"; d.setAttribute("aria-labelledby", "mv-title");
   d.innerHTML = `<span class="tape" aria-hidden="true"></span><div class="acct-card moved-card">${art("bow", "moved-bow")}<h2 id="mv-title">Study Kit has moved</h2>
-    <p class="acct-sub">The new Study Kit has sign-in, so your progress follows you to your phone and laptop.${has ? " Tap below and your hearts, scores and answers come with you." : ""}</p>
+    <p class="acct-sub">This page isn't used any more. The new Study Kit has sign-in, so your progress follows you to your phone and laptop.${has ? " Tap below and your hearts, scores and answers come with you." : ""}</p>
     <a class="btn primary wide" data-move-go ${has ? 'aria-disabled="true"' : ""} href="${NEW_SITE}" target="_blank" rel="noopener">${has ? "Move my progress to the new site" : "Open the new Study Kit"}</a>
     ${has ? `<button class="btn wide" type="button" data-move-copy>Copy my progress code</button>` : ""}
-    <p class="hint" data-move-note>New address: <span class="nowrap">gtafanwrld.github.io/study-kit</span></p>
-    <p class="acct-alt"><button class="linkbtn" type="button" id="mv-stay">Stay on the old page for now</button></p></div>`;
+    <p class="hint" data-move-note>New address: <span class="nowrap">gtafanwrld.github.io/study-kit</span></p></div>`;
   document.body.append(d);
-  $("#mv-stay", d).onclick = () => { remember(); d.close(); };
-  d.addEventListener("cancel", remember);
-  $("[data-move-go]", d).addEventListener("click", () => { $("[data-move-note]", d).innerHTML = "The new site opened in a new tab. Sign in there to keep your progress on every device."; });
+  d.addEventListener("cancel", e => e.preventDefault());
+  d.addEventListener("close", () => { if (!d.open) d.showModal(); }); // Escape can still close it in some browsers
+  $("[data-move-go]", d).addEventListener("click", () => { $("[data-move-note]", d).innerHTML = "The new site opened in a new tab. Sign in there to keep your progress on every device. You can close this page."; });
   wireMove(d);
   d.showModal();
 }
@@ -4195,6 +4192,6 @@ if (BUILD === "artifact") movedScreen();
 if (incoming) importCode(incoming).catch(() => toast("That link didn't bring any progress. Try the copy-and-paste way instead."));
 })();
 </script>
-<script type="module" src="sync.js?v=mxssg6ib"></script>
+<script type="module" src="sync.js?v=mxssree1"></script>
 </body>
 </html>
