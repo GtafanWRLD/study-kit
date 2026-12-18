@@ -10,7 +10,7 @@ const SK = window.StudyKit;
 if (CONFIG && SK) start();
 
 function start() {
-  const { store, icon, esc } = SK;
+  const { store, icon, esc, art } = SK;
   const $ = (s, el = document) => el.querySelector(s), $$ = (s, el = document) => Array.from(el.querySelectorAll(s));
   const OWNER = "ling-study-kit-v1:owner";
   const app = initializeApp(CONFIG), auth = getAuth(app), db = getFirestore(app);
@@ -74,9 +74,11 @@ function start() {
 
   /* ---------- who is signed in ---------- */
   let welcome = false;
+  let firstState = true;
   onAuthStateChanged(auth, async u => {
     ready = true;
-    if (!u) { user = null; ref = null; setStatus("off"); paint(); return; }
+    const isFirst = firstState; firstState = false;
+    if (!u) { user = null; ref = null; setStatus("off"); paint(); if (isFirst) greet(); return; }
     const owner = localStorage.getItem(OWNER), fresh = welcome; welcome = false;
     if (owner && owner !== u.uid) store.replace(EMPTY()); // another person's progress never mixes in
     const brought = owner !== u.uid && hasProgress(store.dump());
@@ -121,9 +123,15 @@ function start() {
   dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); }); // tap outside the card
   const G = `<svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>`;
   const EYE = `<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>`;
-  let view = "signin", lastFocus = null, outArmed = false;
+  let view = "signin", lastFocus = null, outArmed = false, welcomeMode = false;
 
-  function open(v) {
+  // the first visit opens the sign-in window once; "Not now" or the cross closes it for good
+  function greet() {
+    let seen = true; try { seen = localStorage.getItem("sk-welcomed") === "1"; localStorage.setItem("sk-welcomed", "1"); } catch (e) {}
+    if (!seen) setTimeout(() => { if (!user && !document.querySelector("dialog[open]")) open("signin", true); }, 700);
+  }
+  function open(v, welcome) {
+    welcomeMode = !!welcome;
     view = v || (user ? "account" : view === "account" ? "signin" : view);
     lastFocus = document.activeElement; outArmed = false; render();
     if (!dlg.open) dlg.showModal();
@@ -170,7 +178,7 @@ function start() {
         <p class="acct-alt"><button class="linkbtn" type="button" data-v="signin">Back to sign in</button></p>`;
     } else {
       const up = view === "signup";
-      b.innerHTML = `<h2 id="acct-title">${up ? "Make your account" : "Save your progress"}</h2>
+      b.innerHTML = `${welcomeMode && !up ? art("bow", "moved-bow") : ""}<h2 id="acct-title">${up ? "Make your account" : welcomeMode ? "Welcome to Study Kit" : "Save your progress"}</h2>
         <p class="acct-sub">${up ? "Free, and it takes a minute. Your progress on this device comes along." : "Sign in and your hearts, scores and answers follow you to your phone, laptop or any computer."}</p>
         <button class="btn gbtn wide" type="button" id="acct-google">${G}Continue with Google</button>
         <div class="acct-or"><span>or with email</span></div>
@@ -182,12 +190,13 @@ function start() {
           <button class="btn primary wide" type="submit">${up ? "Create my account" : "Sign in"}</button>
         </form>
         <p class="acct-alt">${up ? `Have an account? <button class="linkbtn" type="button" data-v="signin">Sign in</button>` : `<button class="linkbtn" type="button" data-v="reset">Forgot password?</button><span aria-hidden="true"> · </span>New here? <button class="linkbtn" type="button" data-v="signup">Make an account</button>`}</p>
-        <p class="acct-fine">No account? That's fine too: progress then stays in this browser only.</p>
+        ${welcomeMode ? `<p class="acct-alt"><button class="linkbtn" type="button" id="acct-later">Not now, I'll study without an account</button></p><p class="acct-fine">Without an account, progress stays in this browser only. You can sign in any time from the menu.</p>` : `<p class="acct-fine">No account? That's fine too: progress then stays in this browser only.</p>`}
         <p class="acct-alt"><button class="linkbtn" type="button" data-v="move">Used the old Study Kit? Bring your progress</button></p>`;
       $("#acct-google", dlg).onclick = withGoogle;
+      if ($("#acct-later", dlg)) $("#acct-later", dlg).onclick = () => dlg.close();
       $(".pw-eye", dlg).onclick = e => { const btn = e.currentTarget, pw = $("#acct-pw", dlg), show = pw.type === "password"; pw.type = show ? "text" : "password"; btn.setAttribute("aria-pressed", show); btn.setAttribute("aria-label", show ? "Hide password" : "Show password"); };
     }
-    $$("[data-v]", b).forEach(x => x.onclick = () => { const em = $("#acct-em", dlg).value; view = x.dataset.v; render(); $("#acct-em", dlg).value = em; $("input", dlg).focus(); });
+    $$("[data-v]", b).forEach(x => x.onclick = () => { const em = $("#acct-em", dlg) ? $("#acct-em", dlg).value : ""; view = x.dataset.v; render(); if ($("#acct-em", dlg)) $("#acct-em", dlg).value = em; const f = $("input, textarea", dlg); if (f) f.focus(); });
     $("#acct-form", dlg).onsubmit = submit;
   }
 
