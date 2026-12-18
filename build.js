@@ -56,6 +56,7 @@ ${data}
 ${app[0]}${engines}${app[1].trimEnd()}
 </script>
 ${web ? `<script type="module" src="sync.js?v=${stamp}"></script>
+<script type="module" src="tutor.js?v=${stamp}"></script>
 ` : ""}</body>
 </html>
 `;
@@ -76,6 +77,9 @@ if (fs.existsSync("firebase-config.json")) {
   fs.mkdirSync("docs", { recursive: true });
   fs.writeFileSync("docs/index.html", page(true));
   fs.writeFileSync("docs/sync.js", sync.replace("/*FIREBASE_CONFIG*/null", () => JSON.stringify(cfg)));
+  const tutor = read("src/tutor.js");
+  if (!tutor.includes("/*FIREBASE_CONFIG*/null")) throw new Error("tutor config slot");
+  fs.writeFileSync("docs/tutor.js", tutor.replace("/*FIREBASE_CONFIG*/null", () => JSON.stringify(cfg)));
   fs.writeFileSync("docs/.nojekyll", "");
   console.log("web version written to docs/");
 }

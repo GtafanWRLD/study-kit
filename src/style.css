@@ -452,3 +452,28 @@ body[data-sync="offline"] .acct-st::before, body[data-sync="error"] .acct-st::be
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .nowrap { white-space: nowrap; }
+
+/* ---------- voice typing and the tutor (web version) ---------- */
+.tutor-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 4px; }
+.tutor-bar .btn .ico { width: 18px; height: 18px; }
+.tutor-mic.rec { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+.tutor-mic.rec::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--bad); animation: tutor-pulse 1s ease-in-out infinite; }
+.tutor-mic.rec .ico { display: none; }
+@keyframes tutor-pulse { 50% { opacity: .25; } }
+.tutor-check:disabled { opacity: .6; cursor: progress; }
+.tutor-note { flex-basis: 100%; margin: 2px 2px 0; font-size: 15px; color: var(--muted); }
+.tutor-card { margin-top: 10px; padding: 14px 18px 12px; border-radius: 18px; background: var(--paper); border: 1.5px dashed var(--ribbon); }
+.tutor-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 4px; }
+.tutor-score { font: 700 30px/1 var(--hand); padding: 4px 14px; border-radius: 14px; }
+.tutor-score.good { background: var(--good-bg); color: var(--good); } .tutor-score.warn { background: var(--warn-bg); color: var(--warn); } .tutor-score.bad { background: var(--bad-bg); color: var(--bad); }
+.tutor-who { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 14px; }
+.tutor-who .ico { width: 16px; height: 16px; }
+.tutor-card h4 { margin: 10px 0 2px; font: 700 22px/1.2 var(--hand); color: var(--title); }
+.tutor-card ul { margin: 0; padding-left: 22px; }
+.tutor-card li { margin: 2px 0; }
+.t-wrong li::marker { content: "✗  "; color: var(--bad); } .t-miss li::marker { content: "○  "; color: var(--warn); } .t-ok li::marker { content: "✓  "; color: var(--good); }
+.tutor-fix { margin: 10px 0 4px; padding: 8px 12px; border-radius: 12px; background: var(--petal); }
+.tutor-stale { margin: 6px 0; font-size: 14px; color: var(--warn); }
+.tutor-fine { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); }
+.tutor-fine a { color: inherit; }
+.grecaptcha-badge { visibility: hidden; }

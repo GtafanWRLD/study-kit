@@ -266,9 +266,11 @@ function Paper(root, p) {
     } else {
       const step = it.pts > 6 ? 1 : .5;
       el.innerHTML = `<div class="eq-q">${it.q} <span class="marks">(${num(it.pts)} ${T.pts})</span></div>
-        <label class="sr" for="in-${id}">${T.your}</label><textarea id="in-${id}" rows="${it.lines || (it.pts >= 8 ? 10 : it.pts >= 3 ? 5 : 2)}" placeholder="${T.your}">${esc(st.a[id] || "")}</textarea>
+        <template class="tutor-ref">${it.a}</template><label class="sr" for="in-${id}">${T.your}</label><textarea id="in-${id}" rows="${it.lines || (it.pts >= 8 ? 10 : it.pts >= 3 ? 5 : 2)}" placeholder="${T.your}">${esc(st.a[id] || "")}</textarea>
         ${shown ? `<div class="model">${it.a}</div><div class="grade"><span>${T.mine}</span><span class="step"><button aria-label="Less" data-d="-1">−</button><b aria-live="polite">${num(st.m[id] || 0)} / ${num(it.pts)}</b><button aria-label="More" data-d="1">+</button></span></div>` : `<div class="row"><button class="btn primary pcheck">${T.show}</button></div>`}`;
       $("textarea", el).oninput = e => { st.a[id] = e.target.value; save(); };
+      el.dataset.pts = it.pts;
+      el._tutor = pts => { st.shown[id] = true; st.m[id] = Math.max(0, Math.min(it.pts, Math.round(pts / step) * step)); save(); item(si, ii); tally(); };
       $$(".step button", el).forEach(b => b.onclick = () => { st.m[id] = Math.max(0, Math.min(it.pts, (st.m[id] || 0) + step * b.dataset.d)); save(); $(".step b", el).textContent = `${num(st.m[id])} / ${num(it.pts)}`; tally(); });
     }
     const c = $(".pcheck", el);
